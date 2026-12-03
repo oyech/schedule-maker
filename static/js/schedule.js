@@ -54,26 +54,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('stat-days-label')) $('stat-days-label').textContent = `${data.month_name} ${data.year}`;
   }
 
-  // Load staff configuration from localStorage or backend defaults
+  // Load staff configuration from Cloudflare D1 (with localStorage/defaults fallback)
   async function initStaffConfig() {
-    const saved = localStorage.getItem('tar_engineering_staff_config_v3');
-    if (saved) {
-      try {
-        staffConfig = JSON.parse(saved);
-      } catch (e) {
-        console.error('Failed to parse saved staff config:', e);
-      }
-    }
-
-    if (!staffConfig) {
-      try {
-        const res = await fetch('/api/schedule/defaults');
-        const json = await res.json();
-        staffConfig = json.default_data;
-        localStorage.setItem('tar_engineering_staff_config_v3', JSON.stringify(staffConfig));
-      } catch (e) {
-        showToast('Gagal memuat daftar staff: ' + e.message, true);
-      }
+    try {
+      staffConfig = await window.ShiftMasterDB.loadStaffConfig();
+    } catch (e) {
+      showToast('Gagal memuat daftar staff: ' + e.message, true);
     }
   }
 
@@ -207,9 +193,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const tr = document.createElement('tr');
         tr.dataset.group = group.group_key;
         tr.dataset.pIdx = pIdx;
+        tr.draggable = true;
 
         tr.innerHTML = `
-          <td>${globalIndex}</td>
+          <td class="row-drag-cell" title="Seret untuk atur urutan baris"><span class="row-drag-handle">⋮⋮</span>${globalIndex}</td>
           <td class="editable-cell editable-title-cell" contenteditable="true" spellcheck="false" data-group="${group.group_key}" data-pidx="${pIdx}" title="Klik untuk mengedit Title/Jabatan">${escapeHtml(person.title)}</td>
           <td class="editable-cell editable-name-cell" contenteditable="true" spellcheck="false" data-group="${group.group_key}" data-pidx="${pIdx}" title="Klik untuk mengedit Nama" style="font-weight: 700; color: #0f172a; white-space: nowrap;">${escapeHtml(person.name)}</td>
         `;
@@ -240,6 +227,50 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    // Attach Drag-and-Drop Row Reordering within the same group
+    let dragSrcRow = null;
+    tbody.querySelectorAll('tr[draggable="true"]').forEach(tr => {
+      tr.addEventListener('dragstart', (e) => {
+        if (document.activeElement && document.activeElement.isContentEditable) {
+          e.preventDefault();
+          return;
+        }
+        dragSrcRow = tr;
+        tr.classList.add('dragging-row');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', `${tr.dataset.group}|${tr.dataset.pIdx}`);
+      });
+      tr.addEventListener('dragover', (e) => {
+        if (!dragSrcRow || dragSrcRow === tr || dragSrcRow.dataset.group !== tr.dataset.group) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        tr.classList.add('drag-over-row');
+      });
+      tr.addEventListener('dragleave', () => {
+        tr.classList.remove('drag-over-row');
+      });
+      tr.addEventListener('drop', (e) => {
+        e.preventDefault();
+        tr.classList.remove('drag-over-row');
+        if (!dragSrcRow || dragSrcRow === tr || dragSrcRow.dataset.group !== tr.dataset.group) return;
+        const gKey = tr.dataset.group;
+        const fromIdx = parseInt(dragSrcRow.dataset.pIdx, 10);
+        const toIdx = parseInt(tr.dataset.pIdx, 10);
+        if (staffConfig && Array.isArray(staffConfig[gKey]) && !isNaN(fromIdx) && !isNaN(toIdx)) {
+          const [moved] = staffConfig[gKey].splice(fromIdx, 1);
+          staffConfig[gKey].splice(toIdx, 0, moved);
+          window.ShiftMasterDB.saveStaffConfig(staffConfig);
+          loadSchedule();
+          showToast('Urutan baris berhasil diperbarui.');
+        }
+      });
+      tr.addEventListener('dragend', () => {
+        tr.classList.remove('dragging-row');
+        tbody.querySelectorAll('tr.drag-over-row').forEach(r => r.classList.remove('drag-over-row'));
+        dragSrcRow = null;
+      });
+    });
+
     // Attach Inline Edit Listener for Title
     tbody.querySelectorAll('.editable-title-cell').forEach(td => {
       td.addEventListener('keydown', (e) => {
@@ -260,7 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (staffConfig && staffConfig[gKey] && staffConfig[gKey][pIdx]) {
           staffConfig[gKey][pIdx].title = newTitle;
-          localStorage.setItem('tar_engineering_staff_config_v3', JSON.stringify(staffConfig));
+          window.ShiftMasterDB.saveStaffConfig(staffConfig);
           showToast(`✓ Title diperbarui: "${newTitle}"`);
         }
       });
@@ -290,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (staffConfig && staffConfig[gKey] && staffConfig[gKey][pIdx]) {
           staffConfig[gKey][pIdx].name = newName;
-          localStorage.setItem('tar_engineering_staff_config_v3', JSON.stringify(staffConfig));
+          window.ShiftMasterDB.saveStaffConfig(staffConfig);
           showToast(`✓ Nama diperbarui: "${newName}"`);
         }
       });
@@ -602,6 +633,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (staffConfig[gKey] && staffConfig[gKey][idx]) {
           if (gKey === 'reguler') {
             staffConfig[gKey][idx].saturday_piket = select.value;
+            if (select.value === 'none') {
+              if (!staffConfig[gKey][idx].weekday_shift || staffConfig[gKey][idx].weekday_shift === 'R1') {
+                staffConfig[gKey][idx].weekday_shift = 'R4';
+              }
+            } else if (staffConfig[gKey][idx].weekday_shift === 'R4') {
+              staffConfig[gKey][idx].weekday_shift = 'R1';
+            }
           } else if (gKey === 'shift') {
             staffConfig[gKey][idx].pattern_offset = parseInt(select.value, 10);
           } else if (gKey === 'daily_worker') {
@@ -645,6 +683,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (staffConfig[gKey] && staffConfig[gKey][idx]) {
         if (gKey === 'reguler') {
           staffConfig[gKey][idx].saturday_piket = select.value;
+          if (select.value === 'none') {
+            if (!staffConfig[gKey][idx].weekday_shift || staffConfig[gKey][idx].weekday_shift === 'R1') {
+              staffConfig[gKey][idx].weekday_shift = 'R4';
+            }
+          } else if (staffConfig[gKey][idx].weekday_shift === 'R4') {
+            staffConfig[gKey][idx].weekday_shift = 'R1';
+          }
         } else if (gKey === 'shift') {
           staffConfig[gKey][idx].pattern_offset = parseInt(select.value, 10);
         } else if (gKey === 'daily_worker') {
@@ -696,7 +741,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if ($('btn-save-staff-changes')) {
     $('btn-save-staff-changes').addEventListener('click', () => {
       syncModalInputsToStaffConfig();
-      localStorage.setItem('tar_engineering_staff_config_v3', JSON.stringify(staffConfig));
+      await window.ShiftMasterDB.saveStaffConfig(staffConfig);
       if (staffDialog) staffDialog.close();
       showToast('✓ Perubahan Nama, Title & Personil berhasil diterapkan!');
       loadSchedule();
@@ -707,7 +752,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if ($('btn-reset-default-staff')) {
     $('btn-reset-default-staff').addEventListener('click', async () => {
       if (!confirm('Kembalikan ke susunan personil awal dari file Excel?')) return;
-      localStorage.removeItem('tar_engineering_staff_config_v3');
+      await window.ShiftMasterDB.resetStaffConfig();
       staffConfig = null;
       await initStaffConfig();
       renderStaffManagerList();

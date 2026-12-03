@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Realisasi Schedule - Engineering TAR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/db_sync.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/realisasi.js') }}"></script>
+</head>
+<body>
+  {% include '_sidebar.html' %}
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="sidebar-toggle-btn btn-topbar-toggle" title="Toggle Sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          <span class="sidebar-toggle-label">Menu</span>
+        </button>
+        <div class="breadcrumb">
+          <span class="breadcrumb-item">Engineering TAR</span>
+          <span class="breadcrumb-sep">/</span>
+          <span class="breadcrumb-current">Realisasi Schedule</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="today-pill" id="today-pill">
+          <span class="pulse-dot"></span>
+          <span class="today-text">Memuat...</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Page Hero / Header -->
+      <div class="page-header">
+        <div class="page-title-group">
+          <div class="page-badge page-badge-realisasi">ACTUAL &amp; REALISASI</div>
+          <h1 class="page-title">Realisasi <span>Schedule</span></h1>
+          <p class="page-desc">Catat perubahan aktual lapangan: Cuti (<code>CT</code>), Izin (<code>IZ</code>), Sakit (<code>SK</code>), Dinas Luar (<code>DL</code>), tukar jaga, dan rolling tengah bulan tanpa merusak Jadwal Rencana.</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-outline" id="btn-open-rolling">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+            Rolling / Tukar
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-backup-json" title="Download backup JSON (Staff & Semua Realisasi)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Backup JSON
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-restore-json" title="Restore dari file backup JSON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Restore
+          </button>
+          <input type="file" id="inp-restore-file" accept=".json,application/json" hidden>
+          <button type="button" class="btn btn-outline" id="btn-copy-schedule">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Salin ke Excel
+          </button>
+          <button type="button" class="btn btn-emerald" id="btn-download-schedule-excel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            Download Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Summary Metric Chips -->
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-icon metric-icon-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          </div>
+          <div>
+            <div class="metric-value" id="stat-total-staff">0</div>
+            <div class="metric-label">Total Personil</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon metric-icon-purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </div>
+          <div>
+            <div class="metric-value" id="stat-changes-count">0</div>
+            <div class="metric-label">Total Perubahan</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon metric-icon-amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/></svg>
+          </div>
+          <div>
+            <div class="metric-value" id="stat-ct-count">0</div>
+            <div class="metric-label">Cuti (CT)</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon metric-icon-rose">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          </div>
+          <div>
+            <div class="metric-value" id="stat-iz-sk-count">0</div>
+            <div class="metric-label">Izin &amp; Sakit (IZ/SK)</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon metric-icon-green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/></svg>
+          </div>
+          <div>
+            <div class="metric-value" id="stat-dl-rolling-count">0</div>
+            <div class="metric-label" id="stat-days-label">DL / Rolling</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Holiday Alert Banner -->
+      <div id="holidays-banner-container" hidden></div>
+
+      <!-- Controls Bar -->
+      <section class="control-panel-card">
+        <div class="control-panel-row">
+          <div class="date-pickers-group">
+            <div class="input-control">
+              <label for="sel-month">Pilih Bulan</label>
+              <div class="select-wrapper">
+                <select id="sel-month">
+                  <option value="1">Januari</option>
+                  <option value="2">Februari</option>
+                  <option value="3">Maret</option>
+                  <option value="4">April</option>
+                  <option value="5">Mei</option>
+                  <option value="6">Juni</option>
+                  <option value="7">Juli</option>
+                  <option value="8">Agustus</option>
+                  <option value="9">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11" selected>November</option>
+                  <option value="12">Desember</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
+            </div>
+            <div class="input-control">
+              <label for="inp-year">Tahun</label>
+              <input type="number" id="inp-year" value="2026" min="2020" max="2035">
+            </div>
+          </div>
+
+          <div class="rotator-widget">
+            <div class="rotator-label">
+              <span class="realisasi-dot-sample"></span>
+              <span>Sel bertanda titik biru = berbeda dari Jadwal Rencana</span>
+            </div>
+            <button type="button" class="btn-rotator-reset" id="btn-reset-realisasi" title="Hapus semua perubahan realisasi bulan ini">
+              Reset Bulan Ini
+            </button>
+          </div>
+
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="inp-filter-staff" placeholder="Cari nama atau jabatan...">
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Realisasi Schedule Grid Table -->
+      <section class="schedule-matrix-card">
+        <div class="matrix-header-bar">
+          <div class="matrix-title-wrap">
+            <h2 id="schedule-table-title" class="matrix-title">REALISASI JADWAL KERJA ENGINEERING DEPARTMENT</h2>
+            <div class="matrix-caption">Klik sel mana saja untuk catat Cuti, Izin, Sakit, Dinas Luar, atau tukar shift. Semua perubahan tersimpan otomatis di browser.</div>
+          </div>
+          <div class="shift-legend-bar">
+            <span class="legend-header">KODE:</span>
+            <span class="legend-chip legend-p">P</span>
+            <span class="legend-chip legend-s">S</span>
+            <span class="legend-chip legend-m">M</span>
+            <span class="legend-chip legend-off">OFF</span>
+            <span class="legend-chip legend-r1">R1</span>
+            <span class="legend-chip legend-r3">R3</span>
+            <span class="legend-chip legend-r4" title="08:30 - 17:30">R4</span>
+            <span class="legend-chip legend-ct" title="Cuti Tahunan">CT</span>
+            <span class="legend-chip legend-iz" title="Izin">IZ</span>
+            <span class="legend-chip legend-sk" title="Sakit">SK</span>
+            <span class="legend-chip legend-dl" title="Dinas Luar">DL</span>
+            <span class="legend-chip legend-double" title="Double Shift (Pagi-Siang / Siang-Malam / Malam-Pagi)">P/S · S/M · M/P</span>
+          </div>
+        </div>
+
+        <div class="table-responsive-container">
+          <table class="schedule-table" id="schedule-matrix-table">
+            <thead id="schedule-thead"></thead>
+            <tbody id="schedule-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Log Perubahan & Rolling Bulan Ini -->
+      <section class="schedule-matrix-card realisasi-log-card">
+        <div class="matrix-header-bar">
+          <div class="matrix-title-wrap">
+            <h2 class="matrix-title">LOG PERUBAHAN &amp; ROLLING BULAN INI</h2>
+            <div class="matrix-caption">Daftar perubahan sel (Cuti, Izin, Sakit, Tukar Shift) dan riwayat rolling tengah bulan.</div>
+          </div>
+        </div>
+        <div id="realisasi-log-list" class="realisasi-log-list">
+          <div class="realisasi-log-empty">Belum ada perubahan realisasi di bulan ini.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Quick Shift Change Popup Menu (Realisasi) -->
+  <dialog id="shift-picker-dialog" class="modern-dialog shift-picker-modal realisasi-picker-modal">
+    <div class="picker-header">
+      <div>
+        <span class="picker-title" id="picker-person-title">Ubah Realisasi</span>
+        <div class="picker-plan-subtitle" id="picker-plan-subtitle">Rencana: -</div>
+      </div>
+      <button type="button" id="btn-close-shift-picker" class="btn-picker-close" title="Tutup">✕</button>
+    </div>
+    <div class="picker-note-wrap">
+      <input type="text" id="inp-change-note" class="edit-staff-input" placeholder="Catatan opsional (mis. Cuti keluarga, tukar dgn Deri)...">
+    </div>
+    <div class="picker-grid" id="shift-options-grid">
+      <button type="button" class="btn-shift-choice opt-shift-val shift-p" data-val="P">
+        <span class="shift-code">P</span>
+        <span class="shift-time">07:00 - 15:00</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-s" data-val="S">
+        <span class="shift-code">S</span>
+        <span class="shift-time">15:00 - 23:00</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-m" data-val="M">
+        <span class="shift-code">M</span>
+        <span class="shift-time">23:00 - 07:00</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-off" data-val="OFF">
+        <span class="shift-code">OFF</span>
+        <span class="shift-time">Libur Jaga</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-r1" data-val="R1">
+        <span class="shift-code">R1</span>
+        <span class="shift-time">08:30 - 17:00</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-r3" data-val="R3">
+        <span class="shift-code">R3</span>
+        <span class="shift-time">Piket Sabtu</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-r4" data-val="R4">
+        <span class="shift-code">R4</span>
+        <span class="shift-time">08:30 - 17:30</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-ct" data-val="CT">
+        <span class="shift-code">CT</span>
+        <span class="shift-time">Cuti Tahunan</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-iz" data-val="IZ">
+        <span class="shift-code">IZ</span>
+        <span class="shift-time">Izin</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-sk" data-val="SK">
+        <span class="shift-code">SK</span>
+        <span class="shift-time">Sakit</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-dl" data-val="DL">
+        <span class="shift-code">DL</span>
+        <span class="shift-time">Dinas Luar</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-p-s" data-val="P/S">
+        <span class="shift-code">P/S</span>
+        <span class="shift-time">Double 07-23</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-s-m" data-val="S/M">
+        <span class="shift-code">S/M</span>
+        <span class="shift-time">Double 15-07</span>
+      </button>
+      <button type="button" class="btn-shift-choice opt-shift-val shift-m-p" data-val="M/P">
+        <span class="shift-code">M/P</span>
+        <span class="shift-time">Double 23-15</span>
+      </button>
+    </div>
+    <div class="picker-footer picker-footer-split">
+      <button type="button" id="btn-revert-cell" class="btn btn-outline btn-sm">Kembalikan ke Rencana</button>
+      <button type="button" id="btn-cancel-shift-picker" class="btn btn-secondary btn-sm">Batal</button>
+    </div>
+  </dialog>
+
+  <!-- Modal Rolling / Tukar Tengah Bulan -->
+  <dialog id="rolling-dialog" class="modern-dialog">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Rolling / Tukar Tengah Bulan</h3>
+        <p class="modal-subtitle">Terapkan perubahan pola (mis. PIC ↔ Shift) mulai tanggal tertentu pada Realisasi bulan ini.</p>
+      </div>
+      <button type="button" class="btn-modal-close" id="btn-close-rolling">✕</button>
+    </div>
+    <div class="modal-body rolling-form-body">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="rolling-mode">Mode Rolling</label>
+          <select id="rolling-mode" class="form-input">
+            <option value="double_swap">Tukar Double Shift / Back-up (2 Hari)</option>
+            <option value="swap">Tukar Posisi 2 Personil (Rolling Mulai Tgl X)</option>
+            <option value="move">Pindah Pola 1 Personil (Rolling Mulai Tgl X)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="rolling-effective-day" id="lbl-effective-day">Tanggal Hari ke-1</label>
+          <input type="number" id="rolling-effective-day" class="form-input" min="1" max="31" value="16">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="rolling-person-a" id="lbl-person-a">Personil A (Yang Minta OFF Hari ke-1)</label>
+        <select id="rolling-person-a" class="form-input"></select>
+      </div>
+
+      <div class="form-group" id="rolling-person-b-wrap">
+        <label for="rolling-person-b" id="lbl-person-b">Personil B (Yang Back-up Double Shift Hari ke-1, OFF Hari ke-2)</label>
+        <select id="rolling-person-b" class="form-input"></select>
+      </div>
+
+      <div class="form-group" id="rolling-double-code-wrap">
+        <label for="rolling-double-code">Kombinasi Double Shift</label>
+        <select id="rolling-double-code" class="form-input">
+          <option value="P/S">P/S — Pagi lanjut Siang (07:00 - 23:00)</option>
+          <option value="S/M">S/M — Siang lanjut Malam (15:00 - 07:00)</option>
+          <option value="M/P">M/P — Malam lanjut Pagi (23:00 - 15:00)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="rolling-target-wrap" hidden>
+        <label for="rolling-target-pattern">Pola Tujuan (Mulai Tanggal Berlaku)</label>
+        <select id="rolling-target-pattern" class="form-input">
+          <option value="reguler_even">PIC / Reguler (R1 + Piket Sabtu Genap)</option>
+          <option value="reguler_odd">PIC / Reguler (R1 + Piket Sabtu Ganjil)</option>
+          <option value="reguler_none">Reguler Tanpa Piket Sabtu</option>
+          <option value="shift_0">Shift 24 Jam — Regu 4 (Offset 0)</option>
+          <option value="shift_2">Shift 24 Jam — Regu 1 (Offset 2)</option>
+          <option value="shift_4">Shift 24 Jam — Regu 2 (Offset 4)</option>
+          <option value="shift_6">Shift 24 Jam — Regu 3 (Offset 6)</option>
+        </select>
+      </div>
+
+      <label class="checkbox-inline">
+        <input type="checkbox" id="rolling-safe-off" checked>
+        <span>Sisipkan <code>OFF</code> otomatis di hari transisi jika hari sebelumnya Shift <code>M</code> dan pindah ke <code>R1</code></span>
+      </label>
+
+      <div class="form-group">
+        <label for="rolling-note">Catatan / Alasan</label>
+        <input type="text" id="rolling-note" class="form-input" placeholder="Mis. Rolling pertengahan bulan PIC Tower A ke Shift">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="btn-cancel-rolling">Batal</button>
+      <button type="button" class="btn btn-primary" id="btn-apply-rolling">Terapkan ke Realisasi</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast-floating" hidden></div>
+</body>
+</html>

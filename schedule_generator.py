@@ -30,8 +30,14 @@ GREATDAY_SHIFT_MAP = {
     'OFF': 'OFF',
     'R1': 'Shift 14',
     'R3': 'Shift 12',
-    'R4': 'R4',
+    'R4': 'Shift 15',
     'CT': 'CT',
+    'IZ': 'IZ',
+    'SK': 'SK',
+    'DL': 'DL',
+    'P/S': 'P/S',
+    'S/M': 'S/M',
+    'M/P': 'M/P',
 }
 
 # Helper to evaluate Saturday piket for a regular staff member
@@ -54,7 +60,8 @@ def is_piket_day(rule, week_num):
 # Default Staff Template anchored to November 2026 (Taman Anggrek Residence)
 DEFAULT_SCHEDULE_DATA = {
     'reguler': [
-        {'title': 'Engineering Ast. Manager', 'name': 'Yafi Al- Hadi', 'saturday_piket': 'none'},
+        {'title': 'Engineering Ast. Manager', 'name': 'Yafi Al- Hadi', 'saturday_piket': 'none', 'weekday_shift': 'R4'},
+        {'title': 'Admin Engineering', 'name': '-', 'saturday_piket': 'none', 'weekday_shift': 'R4'},
         {'title': 'Supervisor', 'name': 'Sandi Adi Putra', 'saturday_piket': 'even'},
         {'title': 'Supervisor Fit Out', 'name': 'Florentinus Frengky', 'saturday_piket': 'odd'},
         {'title': 'PM Estate Staff', 'name': 'Solehudin', 'saturday_piket': 'even'},
@@ -298,7 +305,8 @@ def generate_schedule_grid(year, month, staff_data=None, shift_rotation_step=0, 
     for person in data.get('reguler', []):
         schedule = []
         piket_rule = person.get('saturday_piket', 'even')
-        weekday_shift = person.get('weekday_shift', 'R1')
+        default_wd = 'R4' if piket_rule in ('none', False, None) else 'R1'
+        weekday_shift = person.get('weekday_shift') or default_wd
 
         for d in days:
             dt = d['date_obj']
@@ -444,12 +452,21 @@ def export_schedule_to_excel(schedule_data):
         'R3': PatternFill(start_color="E0F2FE", end_color="E0F2FE", fill_type="solid"),
         'Shift 12': PatternFill(start_color="E0F2FE", end_color="E0F2FE", fill_type="solid"),
         'R4': PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid"),
+        'Shift 15': PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid"),
         'CT': PatternFill(start_color="FEF9C3", end_color="FEF9C3", fill_type="solid"),
         'Cuti': PatternFill(start_color="FEF9C3", end_color="FEF9C3", fill_type="solid"),
+        'IZ': PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
+        'SK': PatternFill(start_color="FCE7F3", end_color="FCE7F3", fill_type="solid"),
+        'DL': PatternFill(start_color="E0E7FF", end_color="E0E7FF", fill_type="solid"),
+        'P/S': PatternFill(start_color="CCFBF1", end_color="CCFBF1", fill_type="solid"),
+        'S/M': PatternFill(start_color="CCFBF1", end_color="CCFBF1", fill_type="solid"),
+        'M/P': PatternFill(start_color="CCFBF1", end_color="CCFBF1", fill_type="solid"),
     }
 
     # 1. Company / Department Header
-    ws['B2'] = "JADWAL KERJA ENGINEERING DEPARTMENT (GREATDAY)" if is_greatday else "JADWAL KERJA ENGINEERING DEPARTMENT"
+    is_realisasi = bool(schedule_data.get('is_realisasi'))
+    title_prefix = "REALISASI JADWAL KERJA" if is_realisasi else "JADWAL KERJA"
+    ws['B2'] = f"{title_prefix} ENGINEERING DEPARTMENT (GREATDAY)" if is_greatday else f"{title_prefix} ENGINEERING DEPARTMENT"
     ws['B2'].font = title_font
     ws['B3'] = "TAMAN ANGGREK RESIDENCE"
     ws['B3'].font = Font(name="Calibri", size=11, bold=True)
@@ -528,7 +545,7 @@ def export_schedule_to_excel(schedule_data):
                 col_letter = get_column_letter(idx)
                 cell_s = ws[f'{col_letter}{current_row}']
                 cell_s.value = val
-                cell_s.font = bold_data_font if val in ('OFF', 'R3', 'M', 'Shift 52', 'Shift 53', 'Shift 12', 'CT', 'Cuti') else data_font
+                cell_s.font = bold_data_font if val in ('OFF', 'R3', 'M', 'Shift 52', 'Shift 53', 'Shift 12', 'CT', 'Cuti', 'IZ', 'SK', 'DL', 'P/S', 'S/M', 'M/P') else data_font
                 cell_s.alignment = center_align
                 cell_s.border = cell_border
 
@@ -558,7 +575,7 @@ def export_schedule_to_excel(schedule_data):
         ("Shift 12 (R3)" if not is_greatday else "Shift 12", "08:30 - 13:30"),
         ("Shift 14 (R1)" if not is_greatday else "Shift 14", "08:30 - 17:00"),
         ("Shift 25", "10:00 - 19:00"),
-        ("R4", "08:30 - 17:30")
+        ("Shift 15 (R4)" if not is_greatday else "Shift 15", "08:30 - 17:30")
     ]
 
     for l_idx, (code, hours) in enumerate(legend):

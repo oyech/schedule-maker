@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/db_sync.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/schedule.js') }}"></script>
 </head>
 <body>
@@ -188,7 +189,7 @@
             <span class="legend-chip legend-off" title="Libur / Lepas Jaga">OFF</span>
             <span class="legend-chip legend-r1" title="Reguler (08:30 - 17:00)">R1</span>
             <span class="legend-chip legend-r3" title="Piket Reguler Sabtu (08:30 - 13:30)">R3</span>
-            <span class="legend-chip legend-r4" title="Daily Worker (08:30 - 17:30)">R4</span>
+            <span class="legend-chip legend-r4" title="08:30 - 17:30">R4</span>
             <span class="legend-chip legend-ct" title="Cuti Tahunan">CT</span>
           </div>
         </div>
@@ -245,7 +246,7 @@
       </button>
       <button type="button" class="btn-shift-choice opt-shift-val shift-r4" data-val="R4">
         <span class="shift-code">R4</span>
-        <span class="shift-time">Daily Worker</span>
+        <span class="shift-time">08:30 - 17:30</span>
       </button>
       <button type="button" class="btn-shift-choice opt-shift-val shift-ct" data-val="CT">
         <span class="shift-code">CT</span>
