@@ -778,7 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Save changes & apply to schedule
   if ($('btn-save-staff-changes')) {
-    $('btn-save-staff-changes').addEventListener('click', () => {
+    $('btn-save-staff-changes').addEventListener('click', async () => {
       syncModalInputsToStaffConfig();
       await window.ShiftMasterDB.saveStaffConfig(staffConfig);
       if (staffDialog) staffDialog.close();
